@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coded Lily &amp; Lotus Bouquet — Meow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07080a;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #e5e7eb;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    .letter {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 17, 22, 0.82);
+      border: 1px solid rgba(255, 158, 187, 0.35);
+      border-radius: 12px;
+      padding: 14px 24px;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+      max-width: 90vw;
+      pointer-events: none;
+    }
+    .letter-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ff9ebb;
+      margin-bottom: 6px;
+      letter-spacing: 0.4px;
+    }
+    .letter-para {
+      font-size: 13px;
+      color: #ffe5ec;
+      opacity: 0.9;
+    }
+    .tag {
+      position: fixed;
+      bottom: 16px;
+      right: 20px;
+      font-size: 13px;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="letter">
+    <div class="letter-title">for you "meow"</div>
+    <p class="letter-para">always be happy</p>
+  </div>
+
+  <div class="tag">Meow 🌸</div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    let w, h, dpr;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Lotus palettes: [base glow, soft rose mid, deep pink tip, dark plum/burgundy outer sepal]
+    const lotusPalettes = [
+      ["#ffe5ec", "#ff9ebb", "#e63971", "#6d2e46"],
+      ["#ffd6e0", "#ff8fab", "#d62865", "#5e253b"],
+      ["#fff0f3", "#ffb3c6", "#ef476f", "#7a354e"],
+      ["#ffe5ec", "#ffa6c1", "#c9184a", "#591d34"]
+    ];
+
+    // Lily palettes: [primary petal, outer petal, center stamen glow]
+    const lilyPalettes = [
+      ["#ff5e7e", "#ff9ebb", "#ffd166"],
+      ["#c77dff", "#f3c4fb", "#ffe066"],
+      ["#ff7b54", "#ffb26b", "#fff3b0"],
+      ["#9b5de5", "#f15bb5", "#fee440"],
+      ["#f72585", "#b5179e", "#ffd166"]
+    ];
+
+    function buildBouquet() {
+      const baseX = w * 0.5;
+      const baseY = h * 0.84;
+      const scale = Math.min(w, h) / 720;
+
+      // Mixed arrangement of pink lotuses and colorful lilies
+      const blooms = [
+        { type: "lotus", tx: 0,    ty: -380, tilt: 0.0,   size: 86, delay: 0.50, pal: 0 },
+        { type: "lily",  tx: -78,  ty: -325, tilt: -0.22, size: 72, delay: 0.35, pal: 1 },
+        { type: "lily",  tx: 82,   ty: -320, tilt: 0.24,  size: 70, delay: 0.40, pal: 2 },
+        { type: "lotus", tx: -125, ty: -225, tilt: -0.24, size: 68, delay: 0.20, pal: 1 },
+        { type: "lotus", tx: 125,  ty: -220, tilt: 0.24,  size: 68, delay: 0.25, pal: 2 },
+        { type: "lily",  tx: -52,  ty: -255, tilt: -0.14, size: 64, delay: 0.30, pal: 0 },
+        { type: "lily",  tx: 55,   ty: -250, tilt: 0.16,  size: 64, delay: 0.32, pal: 3 },
+        { type: "lily",  tx: -155, ty: -145, tilt: -0.48, size: 56, delay: 0.15, pal: 4 },
+        { type: "lotus", tx: 155,  ty: -140, tilt: 0.30,  size: 58, delay: 0.18, pal: 3 }
+      ];
+
+      const particles = [];
+
+      // Broad, round veined lotus pads in the background
+      const pads = [
+        { cx: -160, cy: -255, rx: 95, ry: 72, delay: 0.10 },
+        { cx: 165,  cy: -275, rx: 105, ry: 78, delay: 0.16 },
+        { cx: -185, cy: -130, rx: 85, ry: 62, delay: 0.22 },
+        { cx: 180,  cy: -120, rx: 88, ry: 64, delay: 0.26 },
+        { cx: 0,    cy: -230, rx: 110, ry: 80, delay: 0.12 }
+      ];
+
+      pads.forEach((pad, pIdx) => {
+        const centerX = baseX + pad.cx * scale;
+        const centerY = baseY + pad.cy * scale;
+        const rings = 9;
+        for (let r = 1; r <= rings; r++) {
+          const rNorm = r / rings;
+          const count = Math.floor(14 + rNorm * 28);
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2;
+            const wave = 1 + 0.06 * Math.sin(ang * 5 + pIdx);
+            const px = centerX + Math.cos(ang) * pad.rx * rNorm * wave * scale;
+            const py = centerY + Math.sin(ang) * pad.ry * rNorm * wave * scale;
+            const isVein = (i % 4 === 0);
+
+            particles.push({
+              x: px, y: py,
+              ox: px, oy: py,
+              color: isVein ? "#143622" : (rNorm > 0.85 ? "#2d6a4f" : "#1b4332"),
+              size: (isVein ? 2.1 : 1.9) * scale,
+              appear: pad.delay + rNorm * 0.22,
+              glyph: isVein ? "+" : ".",
+              phase: pIdx + r * 0.3 + i * 0.08
+            });
+          }
+        }
+      });
+
+      // Stems, leaves, and mixed Lotus + Lily blooms
+      blooms.forEach((b, idx) => {
+        const endX = baseX + b.tx * scale;
+        const endY = baseY + b.ty * scale;
+        const ctrlX = baseX + b.tx * 0.35 * scale;
+        const ctrlY = baseY + b.ty * 0.55 * scale;
+
+        // Curved stem
+        const stemSteps = 75;
+        for (let i = 0; i <= stemSteps; i++) {
+          const t = i / stemSteps;
+          const x = (1 - t) * (1 - t) * baseX + 2 * (1 - t) * t * ctrlX + t * t * endX;
+          const y = (1 - t) * (1 - t) * baseY + 2 * (1 - t) * t * ctrlY + t * t * endY;
+          particles.push({
+            x, y,
+            ox: x, oy: y,
+            color: i % 3 === 0 ? "#52b788" : "#2d6a4f",
+            size: 2.3 * scale,
+            appear: t * 0.45,
+            glyph: i % 4 === 0 ? "+" : ".",
+            phase: idx + i * 0.1
+          });
+        }
+
+        if (b.type === "lotus") {
+          // Layered cupped Lotus petals
+          const pal = lotusPalettes[b.pal];
+          const layers = [
+            { petals: 5, spread: 1.05, height: 0.52, width: 0.34, yOff: 6,  isOuter: true,  delayOff: 0.00 },
+            { petals: 6, spread: 0.82, height: 0.85, width: 0.38, yOff: 0,  isOuter: false, delayOff: 0.10 },
+            { petals: 5, spread: 0.45, height: 1.00, width: 0.32, yOff: -4, isOuter: false, delayOff: 0.20 }
+          ];
+
+          layers.forEach((layer, lIdx) => {
+            for (let p = 0; p < layer.petals; p++) {
+              const fan = layer.petals === 1 ? 0 : (p / (layer.petals - 1)) * 2 - 1;
+              const petalAngle = b.tilt + fan * layer.spread;
+              const pLen = b.size * layer.height * scale * (1 - Math.abs(fan) * 0.12);
+              const pWidth = b.size * layer.width * scale;
+
+              const rows = 22;
+              const cols = 13;
+
+              for (let r = 0; r <= rows; r++) {
+                const v = r / rows;
+                const envelope = Math.sin(Math.pow(v, 0.78) * Math.PI);
+
+                for (let c = 0; c <= cols; c++) {
+                  const u = (c / cols) * 2 - 1;
+                  const isEdge = (c === 0 || c === cols || r === rows);
+                  const isVein = (c % 3 === 0 && r % 2 === 0);
+                  if (!isEdge && !isVein) continue;
+
+                  const localX = u * pWidth * envelope;
+                  const localY = -v * pLen;
+
+                  const cosA = Math.cos(petalAngle);
+                  const sinA = Math.sin(petalAngle);
+                  const px = endX + (localX * cosA - localY * sinA);
+                  const py = endY + layer.yOff * scale + (localX * sinA + localY * cosA);
+
+                  let col;
+                  if (layer.isOuter) {
+                    col = v > 0.7 ? pal[2] : pal[3];
+                  } else {
+                    col = v < 0.25 ? pal[0] : (v < 0.78 ? pal[1] : pal[2]);
+                  }
+
+                  particles.push({
+                    x: px, y: py,
+                    ox: px, oy: py,
+                    color: col,
+                    size: (isEdge ? 2.1 : 1.6) * scale,
+                    appear: b.delay + layer.delayOff + v * 0.25,
+                    glyph: isEdge ? "*" : (v > 0.75 ? "+" : "."),
+                    phase: idx + lIdx * 1.3 + p * 0.5 + v * 2
+                  });
+                }
+              }
+            }
+          });
+        } else {
+          // Slender lily leaves along lily stems
+          for (let l = 0; l < 2; l++) {
+            const lt = 0.35 + l * 0.25;
+            const lx = (1 - lt) * (1 - lt) * baseX + 2 * (1 - lt) * lt * ctrlX + lt * lt * endX;
+            const ly = (1 - lt) * (1 - lt) * baseY + 2 * (1 - lt) * lt * ctrlY + lt * lt * endY;
+            const dir = (l + idx) % 2 === 0 ? -1 : 1;
+
+            for (let p = 0; p < 26; p++) {
+              const u = p / 26;
+              const spread = Math.sin(u * Math.PI) * 32 * scale * dir;
+              const px = lx + u * 52 * scale * dir;
+              const py = ly - u * 24 * scale - spread * 0.45;
+              particles.push({
+                x: px, y: py,
+                ox: px, oy: py,
+                color: u > 0.7 ? "#74c69d" : "#40916c",
+                size: 2 * scale,
+                appear: 0.25 + u * 0.25,
+                glyph: "×",
+                phase: p * 0.2 + idx
+              });
+            }
+          }
+
+          // 6-petal star Lily bloom
+          const pal = lilyPalettes[b.pal];
+          const petals = 6;
+          for (let pt = 0; pt < petals; pt++) {
+            const baseAngle = b.tilt + (pt / petals) * Math.PI * 2;
+            const ptsInPetal = 42;
+            for (let k = 0; k < ptsInPetal; k++) {
+              const rNorm = k / ptsInPetal;
+              const widthProfile = Math.sin(rNorm * Math.PI) * 0.42;
+              const theta = baseAngle + Math.sin(rNorm * Math.PI * 1.3) * widthProfile;
+              const radius = rNorm * b.size * scale;
+
+              const px = endX + Math.cos(theta) * radius;
+              const py = endY + Math.sin(theta) * radius * 0.78 - rNorm * 10 * scale;
+
+              const col = rNorm < 0.22 ? pal[2] : (rNorm < 0.65 ? pal[0] : pal[1]);
+              particles.push({
+                x: px, y: py,
+                ox: px, oy: py,
+                color: col,
+                size: (1.8 + rNorm * 1.4) * scale,
+                appear: b.delay + rNorm * 0.35,
+                glyph: (pt + k) % 3 === 0 ? "*" : (k % 2 === 0 ? "+" : "."),
+                phase: pt * 1.1 + k * 0.15
+              });
+            }
+          }
+        }
+      });
+
+      return particles;
+    }
+
+    let particles = buildBouquet();
+    window.addEventListener("resize", () => {
+      particles = buildBouquet();
+    });
+
+    const startTime = performance.now();
+    function render(now) {
+      const elapsed = ((now - startTime) / 1000) % 7.5;
+      const progress = Math.min(elapsed / 3.2, 1.35);
+
+      ctx.fillStyle = "rgba(7, 8, 10, 0.28)";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (progress < p.appear) continue;
+
+        const sway = Math.sin(now * 0.002 + p.phase) * 1.5;
+        const lift = Math.cos(now * 0.0017 + p.phase) * 1.1;
+
+        ctx.fillStyle = p.color;
+        ctx.font = `${Math.max(8, Math.round(p.size * 4.2))}px monospace`;
+        ctx.fillText(p.glyph, p.ox + sway, p.oy + lift);
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
